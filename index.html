@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
+  <title>Куриная дорога — Blue (Mobile v2)</title>
+  <meta name="theme-color" content="#0b5fff">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --primary:#2e75ff; --primary-2:#00d4ff; --bg:#0a0f1a; --text:#e9f2ff; --muted:#a2b4d6;
+      --panel:#0f1627; --line:rgba(255,255,255,.08); --safe:#00e08a; --safe-bg:#0c2a22;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; background: radial-gradient(1200px 520px at 60% -240px, rgba(46,117,255,.28), transparent),
+                 linear-gradient(180deg, var(--bg), #0e1422);
+      color:var(--text); font-family:'Inter', ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
+      padding: max(14px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      overscroll-behavior-y: none; touch-action: manipulation;
+    }
+    .hero{
+      text-align:center; background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02));
+      border:1px solid var(--line); border-radius:16px; padding:16px 14px; box-shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+    h1{ margin:0 0 6px; font-weight:800; font-size: clamp(20px, 5vw, 30px) }
+    .sub{ color:var(--muted); margin:0 0 4px }
+    .note{ color:var(--muted); font-size:12px }
+    .panel{
+      margin-top:12px; background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02));
+      border:1px solid var(--line); border-radius:16px; padding:12px;
+    }
+    .row{ display:flex; gap:10px; align-items:center; justify-content:center; flex-wrap:wrap }
+    select{
+      appearance:none; background:#121b2e; color:var(--text);
+      border:1px solid var(--line); border-radius:10px; padding:10px 12px; font-weight:600;
+    }
+    .btn{
+      appearance:none; border:none; cursor:pointer; border-radius:12px; padding:14px 16px;
+      font-weight:800; letter-spacing:.2px; background:linear-gradient(90deg, var(--primary), var(--primary-2));
+      color:#001026; box-shadow:0 6px 14px rgba(0,119,255,.35); min-width: 160px;
+    }
+    .btn:disabled{ opacity:.55; cursor:not-allowed }
+    .bet{ font-size:18px; font-weight:800; color:var(--primary-2); text-shadow:0 0 10px rgba(0,212,255,.25) }
+    .bet-hint{ color:var(--muted); font-size:12px; margin-top:4px }
+
+    /* Stage (responsive) */
+    #game-stage{
+      background:#0c1324; border:1px solid var(--line); border-radius:12px;
+      padding:12px 0; height: min(58vh, 520px); position:relative; overflow-x:auto; scroll-behavior:smooth;
+      -webkit-overflow-scrolling: touch;
+    }
+    #game-stage::-webkit-scrollbar{ display:none }
+    #path-container{ display:flex; align-items:center; height:100%; position:relative; will-change: transform }
+    .path-step{ position:relative; flex-shrink:0; display:flex; flex-direction:column; align-items:center; justify-content:center }
+    .step-circle{
+      display:flex; align-items:center; justify-content:center; font-weight:800;
+      border-radius:50%; background:#121b2e; border: max(4px, 0.6vmin) solid #1a2438; color:#fff;
+      transition: background .25s ease, box-shadow .25s ease, border-color .25s ease;
+      will-change: transform;
+    }
+    .grate{ background:#0b0f1a; border-radius:6px; border-top: max(4px, 0.6vmin) solid #1a2438 }
+    .path-step.passed .step-circle{ background: var(--safe-bg); border-color: rgba(0,224,138,.55); box-shadow: 0 0 18px rgba(0,224,138,.35) }
+    .path-step.active .step-circle{ background: var(--safe-bg); border-color: rgba(0,224,138,.85); box-shadow: 0 0 28px rgba(0,224,138,.55), inset 0 0 0 2px rgba(0,224,138,.35) }
+
+    #chicken-char{
+      position:absolute; z-index:10; bottom: calc(var(--stepGrateTop) + var(--chickenOffsetY));
+      width: var(--chickenSize); height: var(--chickenSize);
+      transition: transform .45s ease, left .45s ease;
+      filter: drop-shadow(0 8px 22px rgba(46,117,255,.4));
+      will-change: transform, left;
+    }
+
+    /* Signal */
+    #signal-display{
+      border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin: 0 auto 8px; width:fit-content;
+      background: linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.01)); font-weight:800;
+    }
+    #signal-clicks{ color:var(--safe); text-shadow:0 0 8px rgba(0,224,138,.4); font-size:24px }
+
+    #controls-panel{ padding:12px 0; display:flex; flex-direction:column; align-items:center; gap:12px }
+    .btn-group{ display:flex; gap:10px; flex-wrap:wrap; justify-content:center }
+
+    @media (prefers-reduced-motion: reduce){
+      *{ animation: none !important; transition: none !important; scroll-behavior: auto !important }
+    }
+    .hidden{ display:none }
+  </style>
+</head>
+<body>
+  <div class="hero">
+    <h1>Куриная дорога</h1>
+    <p class="sub">Оптимизировано под телефон. Без проверок — играй сразу.</p>
+    <p class="note">Правила как в исходной версии: «Получить ставку» → «Получить сигнал» → авто-проход шагов.</p>
+  </div>
+
+  <div class="panel" style="margin-top:12px">
+    <div class="row" style="margin-bottom:8px">
+      <label for="difficulty-select">Сложность:</label>
+      <select id="difficulty-select">
+        <option value="24">Лёгко (24 шага)</option>
+        <option value="22">Средне (22 шага)</option>
+        <option value="20">Сложно (20 шагов)</option>
+        <option value="15">Хардкор (15 шагов)</option>
+      </select>
+    </div>
+
+    <div id="signal-display" class="hidden">
+      Сделай шагов: <span id="signal-clicks">0</span>
+    </div>
+
+    <div id="game-stage">
+      <div id="path-container"></div>
+      <img id="chicken-char" src="https://iili.io/FvIoXhg.webp" alt="chicken">
+    </div>
+
+    <div id="controls-panel">
+      <div class="bet">Ставка: <span id="bet-amount-display">…</span> $</div>
+      <div class="bet-hint">Ставь ставку на ту сумму, которая указана ниже.</div>
+      <div class="btn-group">
+        <button class="btn" id="get-bet-btn">ПОЛУЧИТЬ СТАВКУ</button>
+        <button class="btn" id="get-signal-btn" disabled>ПОЛУЧИТЬ СИГНАЛ</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* DOM */
+    const difficultySelect = document.getElementById("difficulty-select");
+    const gameStage = document.getElementById("game-stage");
+    const pathContainer = document.getElementById("path-container");
+    const chickenChar = document.getElementById("chicken-char");
+    const betAmountDisplay = document.getElementById("bet-amount-display");
+    const signalDisplay = document.getElementById("signal-display");
+    const signalClicksSpan = document.getElementById("signal-clicks");
+    const getBetBtn = document.getElementById("get-bet-btn");
+    const getSignalBtn = document.getElementById("get-signal-btn");
+
+    let STEP_W = 140, STEP_G = 100, CHICKEN = 84, OFFSET_Y = 10;
+    function recalcSizes(){
+      const vw = Math.max(320, Math.min(768, window.innerWidth));
+      STEP_W = Math.max(96, Math.min(140, Math.floor(vw * 0.28)));
+      CHICKEN = Math.max(64, Math.min(96, Math.floor(vw * 0.22)));
+      STEP_G = Math.floor(STEP_W * 0.66);
+      OFFSET_Y = Math.floor(STEP_W * 0.05);
+      document.documentElement.style.setProperty('--chickenSize', CHICKEN + 'px');
+      document.documentElement.style.setProperty('--stepGrateTop', STEP_G + 'px');
+      document.documentElement.style.setProperty('--chickenOffsetY', OFFSET_Y + 'px');
+    }
+    recalcSizes();
+    window.addEventListener('resize', ()=>{ recalcSizes(); updateVisuals(); }, {passive:true});
+
+    /* State */
+    let fullMultiplierList = [];
+    let gameState = { isActive:false, stepsMade:0, maxSteps:24, betAmount:0 };
+
+    /* Mechanics preserved */
+    function generateMultipliers(len){
+      let arr=[], cur=1.0;
+      for(let i=0;i<len;i++){
+        let inc = 0.20 - (i*0.005); if(inc<0.02) inc=0.02;
+        cur += inc; arr.push(cur);
+      }
+      return arr;
+    }
+
+    function createStep(index){
+      const step = document.createElement('div');
+      step.className = 'path-step';
+      step.style.width = STEP_W + 'px';
+      const circle = document.createElement('div');
+      circle.className = 'step-circle';
+      circle.style.width = Math.floor(STEP_W*0.78) + 'px';
+      circle.style.height = Math.floor(STEP_W*0.78) + 'px';
+      const grate = document.createElement('div');
+      grate.className = 'grate';
+      grate.style.width = Math.floor(STEP_W*0.72) + 'px';
+      grate.style.height = Math.floor(STEP_W*0.34) + 'px';
+      grate.style.marginTop = (Math.floor(STEP_W*0.78) - Math.floor(STEP_W*0.44)) + 'px';
+      if(index===-1){ step.appendChild(grate); }
+      else{
+        step.dataset.index = index;
+        step.appendChild(circle); step.appendChild(grate);
+      }
+      pathContainer.appendChild(step);
+    }
+
+    async function simulateClicks(count){
+      for(let i=0;i<count;i++){
+        if(gameState.stepsMade>=gameState.maxSteps) break;
+        gameState.stepsMade++;
+        updateVisuals();
+        await new Promise(r=>setTimeout(r,480));
+      }
+      gameState.isActive=false;
+      getBetBtn.disabled=false;
+      difficultySelect.disabled=false;
+    }
+
+    function updateVisuals(){
+      const left = (STEP_W*gameState.stepsMade) + (STEP_W/2) - (CHICKEN/2);
+      chickenChar.style.left = left+'px';
+      const scrollLeft = Math.max(0, left - (CHICKEN*1.5));
+      gameStage.scroll({left: scrollLeft, behavior:'smooth'});
+      const activeIdx = gameState.stepsMade - 1;
+      const steps = pathContainer.querySelectorAll('.path-step');
+      steps.forEach(el=>{
+        const i = el.dataset.index!==undefined ? parseInt(el.dataset.index) : -1;
+        el.classList.remove('active','passed');
+        if(i===activeIdx) el.classList.add('active');
+        else if(i<activeIdx && i!==-1) el.classList.add('passed');
+      });
+    }
+
+    function resetGame(){
+      gameState.maxSteps = parseInt(difficultySelect.value);
+      fullMultiplierList = generateMultipliers(gameState.maxSteps);
+      pathContainer.innerHTML='';
+      createStep(-1);
+      for(let i=0;i<gameState.maxSteps;i++) createStep(i);
+      gameState.isActive=false; gameState.stepsMade=0;
+      getBetBtn.disabled=false; getSignalBtn.disabled=true; difficultySelect.disabled=false;
+      signalDisplay.classList.add('hidden'); betAmountDisplay.textContent='…';
+      gameStage.scrollLeft=0;
+      chickenChar.style.transition='none';
+      chickenChar.style.left=(STEP_W/2-CHICKEN/2)+'px';
+      requestAnimationFrame(()=>{ chickenChar.style.transition='transform .45s ease, left .45s ease'; });
+      updateVisuals();
+    }
+
+    /* Events */
+    getBetBtn.addEventListener('click',()=>{
+      resetGame(); gameState.isActive=true;
+      gameState.betAmount = Math.floor(Math.random()*16)+5;
+      betAmountDisplay.textContent = gameState.betAmount;
+      getSignalBtn.disabled=false; getBetBtn.disabled=true; difficultySelect.disabled=true;
+    }, {passive:true});
+
+    getSignalBtn.addEventListener('click',()=>{
+      if(!gameState.isActive) return;
+      getSignalBtn.disabled=true;
+      let pct; switch(gameState.maxSteps){
+        case 24: pct=0.70; break; case 22: pct=0.50; break;
+        case 20: pct=0.40; break; case 15: pct=0.30; break;
+        default: pct=0.70;
+      }
+      const maxSignal = Math.floor(gameState.maxSteps*pct);
+      const clicks = Math.max(1, Math.floor(Math.random()*maxSignal)+1);
+      signalClicksSpan.textContent = clicks;
+      signalDisplay.classList.remove('hidden');
+      simulateClicks(clicks);
+    }, {passive:true});
+
+    difficultySelect.addEventListener('change', resetGame, {passive:true});
+
+    // init
+    resetGame();
+  </script>
+</body>
+</html>
